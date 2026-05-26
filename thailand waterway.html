@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --bg-deep:#080e1a; --bg-panel:#0d1626; --bg-card:#111e33; --bg-hover:#162540;
+    --border:#1e3050; --border-bright:#2a4570;
+    --accent:#00c8e8; --accent2:#0098b8;
+    --text-primary:#e0eeff; --text-secondary:#7aa3cc; --text-muted:#3d6090;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;font-family:'Sarabun',sans-serif;background:var(--bg-deep);color:var(--text-primary);}
+  .app{display:flex;flex-direction:column;height:100vh;}
+
+  /* Header */
+  header{
+    background:var(--bg-panel);border-bottom:1px solid var(--border);
+    padding:0 14px;height:50px;display:flex;align-items:center;
+    justify-content:space-between;flex-shrink:0;position:relative;z-index:1000;
+  }
+  .hd-left{display:flex;align-items:center;gap:10px;}
+  .logo{width:32px;height:32px;background:linear-gradient(135deg,#00c8e8,#0098b8);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+  .hd-title h1{font-size:13px;font-weight:700;letter-spacing:.04em;}
+  .hd-title p{font-size:9.5px;color:var(--text-secondary);font-family:'Share Tech Mono',monospace;letter-spacing:.07em;}
+  .hd-stats{display:flex;gap:10px;}
+  .stat{display:flex;align-items:center;gap:6px;background:var(--bg-card);border:1px solid var(--border);border-radius:5px;padding:4px 10px;}
+  .stat .dot{width:5px;height:5px;border-radius:50%;animation:blink 2s infinite;}
+  .stat .v{font-size:13px;font-weight:700;color:var(--accent);}
+  .stat .l{font-size:10px;color:var(--text-secondary);}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+  /* Workspace */
+  .ws{display:flex;flex:1;overflow:hidden;}
+
+  /* Sidebar */
+  .sidebar{
+    width:240px;flex-shrink:0;background:var(--bg-panel);
+    border-right:1px solid var(--border);overflow-y:auto;overflow-x:hidden;
+    display:flex;flex-direction:column;
+  }
+  .sidebar::-webkit-scrollbar{width:3px;}
+  .sidebar::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:2px;}
+
+  .sec{font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--text-muted);
+    text-transform:uppercase;padding:12px 12px 6px;font-family:'Share Tech Mono',monospace;
+    display:flex;align-items:center;gap:6px;}
+  .sec::after{content:'';flex:1;height:1px;background:var(--border);}
+
+  /* Basemap grid */
+  .bm-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px 10px;}
+  .bm-card{
+    cursor:pointer;border-radius:7px;border:2px solid var(--border);
+    overflow:hidden;position:relative;aspect-ratio:16/10;
+    transition:border-color .2s,transform .15s;
+  }
+  .bm-card:hover{border-color:var(--accent2);transform:scale(1.03);}
+  .bm-card.active{border-color:var(--accent);}
+  .bm-card.active::after{content:'✓';position:absolute;top:3px;right:5px;font-size:10px;font-weight:800;color:var(--accent);}
+  .bm-thumb{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:20px;}
+  .bm-lbl{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.85));
+    padding:12px 4px 4px;font-size:9px;font-weight:600;text-align:center;color:#fff;}
+
+  /* Layer items */
+  .lyr-list{padding:0 10px 10px;display:flex;flex-direction:column;gap:5px;}
+  .lyr{
+    display:flex;align-items:center;justify-content:space-between;
+    background:var(--bg-card);border:1px solid var(--border);border-radius:7px;
+    padding:8px 10px;cursor:pointer;transition:background .15s,border-color .15s;
+  }
+  .lyr:hover{background:var(--bg-hover);border-color:var(--border-bright);}
+  .lyr.on{border-color:var(--accent);background:rgba(0,200,232,.05);}
+  .lyr-l{display:flex;align-items:center;gap:8px;}
+  .sw{width:30px;height:16px;background:var(--border);border-radius:8px;position:relative;transition:background .2s;flex-shrink:0;}
+  .sw.on{background:var(--accent2);}
+  .sw::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.4);}
+  .sw.on::after{transform:translateX(14px);}
+  .lyr-name{font-size:12px;font-weight:500;}
+  .lyr-sub{font-size:9px;color:var(--text-secondary);font-family:'Share Tech Mono',monospace;}
+  .swatch{width:22px;height:5px;border-radius:3px;}
+  .ldot{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
+
+  /* Legend */
+  .leg-list{padding:0 10px 12px;display:flex;flex-direction:column;gap:5px;}
+  .leg{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-secondary);}
+  .lline{width:20px;height:3px;border-radius:2px;flex-shrink:0;}
+
+  /* Info panel */
+  .info{margin:0 10px 12px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px;min-height:70px;}
+  .info.lit{border-color:var(--accent);}
+  .i-empty{font-size:11px;color:var(--text-muted);text-align:center;padding:14px 0;}
+  .i-name{font-size:13px;font-weight:700;margin-bottom:5px;}
+  .i-row{display:flex;justify-content:space-between;margin-top:4px;}
+  .i-key{font-size:10px;color:var(--text-secondary);}
+  .i-val{font-size:10px;font-weight:600;color:var(--accent);font-family:'Share Tech Mono',monospace;}
+  .i-badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700;margin-bottom:5px;}
+
+  /* Map */
+  .map-wrap{flex:1;position:relative;overflow:hidden;}
+  #map{width:100%;height:100%;}
+
+  /* Search */
+  .search{position:absolute;top:10px;left:10px;z-index:800;display:flex;}
+  .s-input{
+    background:var(--bg-panel);border:1px solid var(--border);border-right:none;
+    border-radius:7px 0 0 7px;padding:7px 12px;
+    font-family:'Sarabun',sans-serif;font-size:12px;color:var(--text-primary);
+    width:200px;outline:none;transition:border-color .2s;
+  }
+  .s-input:focus{border-color:var(--accent);}
+  .s-input::placeholder{color:var(--text-muted);}
+  .s-btn{background:var(--accent2);border:1px solid var(--accent2);border-radius:0 7px 7px 0;
+    padding:7px 11px;cursor:pointer;font-size:12px;color:#fff;transition:background .15s;}
+  .s-btn:hover{background:var(--accent);}
+
+  /* Coord bar */
+  .coord{
+    position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+    z-index:800;background:rgba(8,14,26,.85);border:1px solid var(--border);
+    border-radius:5px;padding:3px 12px;
+    font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-muted);
+    pointer-events:none;white-space:nowrap;
+  }
+  .coord span{color:var(--accent2);}
+
+  /* Zoom info */
+  .zoom-info{
+    position:absolute;bottom:24px;right:10px;z-index:800;
+    background:var(--bg-panel);border:1px solid var(--border);border-radius:6px;
+    padding:6px 10px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-secondary);
+    box-shadow:0 2px 8px rgba(0,0,0,.4);
+  }
+  .zoom-info span{color:var(--accent);}
+
+  /* Leaflet overrides */
+  .leaflet-popup-content-wrapper{background:var(--bg-panel)!important;border:1px solid var(--accent)!important;border-radius:9px!important;box-shadow:0 4px 20px rgba(0,200,232,.15)!important;color:var(--text-primary)!important;}
+  .leaflet-popup-tip{background:var(--bg-panel)!important;}
+  .leaflet-popup-content{margin:10px 14px!important;}
+  .p-title{font-size:13px;font-weight:700;margin-bottom:6px;color:var(--accent);}
+  .p-row{display:flex;justify-content:space-between;gap:14px;margin:3px 0;}
+  .p-key{font-size:10px;color:var(--text-secondary);}
+  .p-val{font-size:10px;font-weight:600;font-family:'Share Tech Mono',monospace;color:var(--text-primary);}
+  .p-badge{display:inline-block;padding:2px 7px;border-radius:9px;font-size:9px;font-weight:700;margin-bottom:5px;}
+  .leaflet-control-zoom{border:none!important;box-shadow:none!important;}
+  .leaflet-control-zoom-in,.leaflet-control-zoom-out{
+    background:var(--bg-panel)!important;color:var(--text-secondary)!important;
+    border:1px solid var(--border)!important;width:28px!important;height:28px!important;
+    line-height:26px!important;transition:all .15s!important;
+  }
+  .leaflet-control-zoom-in:hover,.leaflet-control-zoom-out:hover{
+    background:var(--bg-hover)!important;color:var(--accent)!important;border-color:var(--accent)!important;
+  }
+  .leaflet-control-attribution{background:rgba(8,14,26,.8)!important;color:#3d6090!important;font-size:8px!important;}
+  .leaflet-control-attribution a{color:#3d6090!important;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="hd-left">
+      <div class="logo">💧</div>
+      <div class="hd-title">
+        <h1>ระบบแผนที่ข้อมูลทางน้ำ ประเทศไทย</h1>
+        <p>THAILAND WATER RESOURCES INFORMATION SYSTEM · v2.1</p>
+      </div>
+    </div>
+    <div class="hd-stats">
+      <div class="stat"><div class="dot" style="background:#00c8e8"></div><div><div class="v">10</div><div class="l">เส้นทางน้ำ</div></div></div>
+      <div class="stat"><div class="dot" style="background:#22d98a"></div><div><div class="v">20</div><div class="l">จุดผู้ใช้น้ำ</div></div></div>
+      <div class="stat"><div class="dot" style="background:#ffd43b;animation-duration:3s"></div><div><div class="v" id="clock" style="font-size:11px;font-family:'Share Tech Mono',monospace;color:#ffd43b">--:--</div><div class="l">เวลา</div></div></div>
+    </div>
+  </header>
+
+  <div class="ws">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+      <div class="sec">🗺️ แผนที่พื้นหลัง</div>
+      <div class="bm-grid" id="bm-grid"></div>
+
+      <div class="sec">📂 ชั้นข้อมูล</div>
+      <div class="lyr-list">
+        <div class="lyr on" id="lyr-waterways" onclick="toggleLayer('waterways')">
+          <div class="lyr-l"><div class="swatch" style="background:linear-gradient(90deg,#0098b8,#00c8e8)"></div><div><div class="lyr-name">เส้นทางน้ำ</div><div class="lyr-sub">10 เส้น</div></div></div>
+          <div class="sw on" id="sw-waterways"></div>
+        </div>
+        <div class="lyr on" id="lyr-users" onclick="toggleLayer('users')">
+          <div class="lyr-l"><div class="ldot" style="background:#22d98a"></div><div><div class="lyr-name">จุดผู้ใช้น้ำ</div><div class="lyr-sub">20 จุด</div></div></div>
+          <div class="sw on" id="sw-users"></div>
+        </div>
+        <div class="lyr on" id="lyr-labels" onclick="toggleLayer('labels')">
+          <div class="lyr-l"><span style="font-size:13px">🏷️</span><div><div class="lyr-name">ป้ายชื่อแม่น้ำ</div><div class="lyr-sub">แสดงชื่อบนแผนที่</div></div></div>
+          <div class="sw on" id="sw-labels"></div>
+        </div>
+      </div>
+
+      <div class="sec">🔍 กรองประเภทผู้ใช้น้ำ</div>
+      <div class="lyr-list">
+        <div class="lyr on" id="fl-เกษตรกรรม" onclick="filterType('เกษตรกรรม')">
+          <div class="lyr-l"><div class="ldot" style="background:#22d98a"></div><div class="lyr-name">🌾 เกษตรกรรม</div></div>
+          <div class="sw on" id="sw-fl-เกษตรกรรม"></div>
+        </div>
+        <div class="lyr on" id="fl-อุปโภคบริโภค" onclick="filterType('อุปโภคบริโภค')">
+          <div class="lyr-l"><div class="ldot" style="background:#00c8e8"></div><div class="lyr-name">🚰 อุปโภคบริโภค</div></div>
+          <div class="sw on" id="sw-fl-อุปโภคบริโภค"></div>
+        </div>
+        <div class="lyr on" id="fl-อุตสาหกรรม" onclick="filterType('อุตสาหกรรม')">
+          <div class="lyr-l"><div class="ldot" style="background:#ff9c3a"></div><div class="lyr-name">🏭 อุตสาหกรรม</div></div>
+          <div class="sw on" id="sw-fl-อุตสาหกรรม"></div>
+        </div>
+        <div class="lyr on" id="fl-พลังงาน" onclick="filterType('พลังงาน')">
+          <div class="lyr-l"><div class="ldot" style="background:#b06aff"></div><div class="lyr-name">⚡ พลังงาน</div></div>
+          <div class="sw on" id="sw-fl-พลังงาน"></div>
+        </div>
+      </div>
+
+      <div class="sec">📌 สัญลักษณ์</div>
+      <div class="leg-list">
+        <div class="leg"><div class="lline" style="background:linear-gradient(90deg,#0098b8,#00c8e8)"></div>แม่น้ำสายหลัก</div>
+        <div class="leg"><div class="lline" style="background:#005577"></div>แม่น้ำสาขา</div>
+        <div class="leg"><div class="ldot" style="background:#22d98a"></div>ผู้ใช้น้ำเกษตรกรรม</div>
+        <div class="leg"><div class="ldot" style="background:#00c8e8"></div>ผู้ใช้น้ำอุปโภคบริโภค</div>
+        <div class="leg"><div class="ldot" style="background:#ff9c3a"></div>ผู้ใช้น้ำอุตสาหกรรม</div>
+        <div class="leg"><div class="ldot" style="background:#b06aff"></div>ผู้ใช้น้ำพลังงาน</div>
+      </div>
+
+      <div class="sec">ℹ️ ข้อมูลที่เลือก</div>
+      <div class="info" id="info-panel">
+        <div class="i-empty">คลิกบนแผนที่เพื่อดูรายละเอียด</div>
+      </div>
+
+    </aside>
+
+    <!-- MAP -->
+    <div class="map-wrap">
+      <div id="map"></div>
+
+      <div class="search">
+        <input class="s-input" id="srch" placeholder="🔍 ค้นหาผู้ใช้น้ำ / แม่น้ำ..." oninput="doSearch(this.value)">
+        <button class="s-btn" onclick="clearSearch()">✕</button>
+      </div>
+
+      <div class="coord">ลองจิจูด <span id="lng-d">101.0000</span> · ละติจูด <span id="lat-d">15.0000</span></div>
+      <div class="zoom-info">ซูม <span id="zm">6</span> · <span id="bm-name">Carto Dark</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASEMAPS=[
+  {id:'osm',name:'OpenStreetMap',e:'🗺️',bg:'linear-gradient(135deg,#3e7bb6,#8fc4e8)',
+   url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',attr:'© OpenStreetMap contributors'},
+  {id:'carto-light',name:'Carto Light',e:'☀️',bg:'linear-gradient(135deg,#f0f0e8,#d8d8d0)',
+   url:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',attr:'© OSM © CARTO'},
+  {id:'carto-dark',name:'Carto Dark',e:'🌑',bg:'linear-gradient(135deg,#1a1a2e,#16213e)',
+   url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',attr:'© OSM © CARTO'},
+  {id:'satellite',name:'ดาวเทียม',e:'🛰️',bg:'linear-gradient(135deg,#0a1628,#1a3a1a)',
+   url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',attr:'© Esri'},
+  {id:'topo',name:'ภูมิประเทศ',e:'⛰️',bg:'linear-gradient(135deg,#c8b06c,#7a6840)',
+   url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',attr:'© Esri'},
+  {id:'natgeo',name:'NatGeo',e:'🏔️',bg:'linear-gradient(135deg,#4a7a30,#9aba80)',
+   url:'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',attr:'© Esri'}
+];
+
+const WW=[
+  {name:'แม่น้ำเจ้าพระยา',type:'แม่น้ำสายหลัก',len:'372 กม.',
+   pts:[[15.70,100.17],[15.35,100.22],[14.80,100.12],[14.35,100.55],[14.08,100.59],[13.75,100.51],[13.60,100.52],[13.52,100.57]]},
+  {name:'แม่น้ำปิง',type:'แม่น้ำสาขา',len:'590 กม.',
+   pts:[[18.78,98.98],[18.30,99.05],[17.52,99.08],[17.00,99.22],[16.45,99.51],[15.88,99.91],[15.70,100.17]]},
+  {name:'แม่น้ำวัง',type:'แม่น้ำสาขา',len:'335 กม.',
+   pts:[[18.30,99.52],[17.95,99.41],[17.51,99.33],[16.90,99.35],[16.44,99.58],[15.70,100.17]]},
+  {name:'แม่น้ำยม',type:'แม่น้ำสาขา',len:'735 กม.',
+   pts:[[18.17,100.20],[17.97,100.09],[17.65,100.13],[17.00,100.01],[16.51,100.09],[15.99,100.05],[15.70,100.17]]},
+  {name:'แม่น้ำน่าน',type:'แม่น้ำสาขา',len:'627 กม.',
+   pts:[[19.24,100.77],[18.77,100.78],[18.20,100.58],[17.50,100.36],[16.98,100.41],[16.41,100.28],[15.70,100.17]]},
+  {name:'แม่น้ำโขง',type:'แม่น้ำสายหลัก',len:'1,896 กม.',
+   pts:[[20.46,100.04],[20.30,100.46],[19.80,101.20],[18.88,103.15],[17.97,102.61],[17.41,104.72],[16.50,105.10],[15.19,105.47]]},
+  {name:'แม่น้ำชี',type:'แม่น้ำสาขา',len:'765 กม.',
+   pts:[[16.44,101.42],[16.03,102.71],[15.85,103.51],[15.69,104.20],[15.55,104.80],[15.42,105.35]]},
+  {name:'แม่น้ำมูล',type:'แม่น้ำสาขา',len:'673 กม.',
+   pts:[[14.97,102.13],[15.11,103.12],[15.23,103.89],[15.33,104.55],[15.42,105.20],[15.55,105.30]]},
+  {name:'แม่น้ำแม่กลอง',type:'แม่น้ำสาขา',len:'132 กม.',
+   pts:[[14.40,99.75],[13.95,99.90],[13.55,100.00],[13.51,99.82]]},
+  {name:'แม่น้ำท่าจีน',type:'แม่น้ำสาขา',len:'325 กม.',
+   pts:[[14.35,100.55],[14.00,100.35],[13.70,100.30],[13.41,100.08]]}
+];
+
+const USERS=[
+  {name:'สหกรณ์ชลประทานเจ้าพระยา',lat:15.20,lng:100.35,type:'เกษตรกรรม',usage:'85 ล้าน ลบ.ม./ปี',river:'แม่น้ำเจ้าพระยา'},
+  {name:'การประปานครหลวง สาขากรุงเทพฯ',lat:13.80,lng:100.48,type:'อุปโภคบริโภค',usage:'1,200 ล้าน ลบ.ม./ปี',river:'แม่น้ำเจ้าพระยา'},
+  {name:'บริษัท ปตท. จำกัด (มหาชน)',lat:13.72,lng:100.52,type:'อุตสาหกรรม',usage:'45 ล้าน ลบ.ม./ปี',river:'แม่น้ำเจ้าพระยา'},
+  {name:'สหกรณ์การเกษตรชาวนาปิง',lat:17.85,lng:99.06,type:'เกษตรกรรม',usage:'62 ล้าน ลบ.ม./ปี',river:'แม่น้ำปิง'},
+  {name:'การประปาส่วนภูมิภาค (เชียงใหม่)',lat:18.79,lng:98.99,type:'อุปโภคบริโภค',usage:'280 ล้าน ลบ.ม./ปี',river:'แม่น้ำปิง'},
+  {name:'โรงงานน้ำตาลมิตรผล วังสะพุง',lat:17.55,lng:99.35,type:'อุตสาหกรรม',usage:'28 ล้าน ลบ.ม./ปี',river:'แม่น้ำวัง'},
+  {name:'โครงการชลประทานยม',lat:17.20,lng:100.05,type:'เกษตรกรรม',usage:'120 ล้าน ลบ.ม./ปี',river:'แม่น้ำยม'},
+  {name:'สหกรณ์ผู้ใช้น้ำน่าน',lat:18.50,lng:100.65,type:'เกษตรกรรม',usage:'75 ล้าน ลบ.ม./ปี',river:'แม่น้ำน่าน'},
+  {name:'การประปาส่วนภูมิภาค (อุดรธานี)',lat:17.41,lng:102.79,type:'อุปโภคบริโภค',usage:'195 ล้าน ลบ.ม./ปี',river:'แม่น้ำโขง'},
+  {name:'โรงไฟฟ้าเขื่อนป่าสักชลสิทธิ์',lat:14.75,lng:100.90,type:'พลังงาน',usage:'960 ล้าน ลบ.ม./ปี',river:'แม่น้ำป่าสัก'},
+  {name:'นิคมอุตสาหกรรมสระบุรี',lat:14.55,lng:100.88,type:'อุตสาหกรรม',usage:'55 ล้าน ลบ.ม./ปี',river:'แม่น้ำเจ้าพระยา'},
+  {name:'สหกรณ์ชลประทานชี-มูล',lat:15.30,lng:103.80,type:'เกษตรกรรม',usage:'200 ล้าน ลบ.ม./ปี',river:'แม่น้ำชี'},
+  {name:'โครงการชลประทานมูลล่าง',lat:15.15,lng:104.50,type:'เกษตรกรรม',usage:'165 ล้าน ลบ.ม./ปี',river:'แม่น้ำมูล'},
+  {name:'การประปาส่วนภูมิภาค (นครราชสีมา)',lat:14.97,lng:102.10,type:'อุปโภคบริโภค',usage:'310 ล้าน ลบ.ม./ปี',river:'แม่น้ำมูล'},
+  {name:'เขื่อนวชิราลงกรณ์',lat:14.82,lng:98.58,type:'พลังงาน',usage:'8,860 ล้าน ลบ.ม./ปี',river:'แม่น้ำแม่กลอง'},
+  {name:'นิคมอุตสาหกรรมกาญจนบุรี',lat:14.00,lng:99.53,type:'อุตสาหกรรม',usage:'38 ล้าน ลบ.ม./ปี',river:'แม่น้ำแม่กลอง'},
+  {name:'สหกรณ์ท่าจีนสมุทรสาคร',lat:13.80,lng:100.06,type:'เกษตรกรรม',usage:'90 ล้าน ลบ.ม./ปี',river:'แม่น้ำท่าจีน'},
+  {name:'การประปาส่วนภูมิภาค (หนองคาย)',lat:17.88,lng:102.74,type:'อุปโภคบริโภค',usage:'85 ล้าน ลบ.ม./ปี',river:'แม่น้ำโขง'},
+  {name:'โครงการชลประทานลำตะคอง',lat:14.85,lng:101.87,type:'เกษตรกรรม',usage:'145 ล้าน ลบ.ม./ปี',river:'แม่น้ำมูล'},
+  {name:'บริษัท ผลิตไฟฟ้าราชบุรี จำกัด',lat:13.53,lng:99.82,type:'พลังงาน',usage:'220 ล้าน ลบ.ม./ปี',river:'แม่น้ำแม่กลอง'}
+];
+
+const TC={'เกษตรกรรม':'#22d98a','อุปโภคบริโภค':'#00c8e8','อุตสาหกรรม':'#ff9c3a','พลังงาน':'#b06aff'};
+const TI={'เกษตรกรรม':'🌾','อุปโภคบริโภค':'🚰','อุตสาหกรรม':'🏭','พลังงาน':'⚡'};
+
+// MAP
+const map=L.map('map',{center:[15,101],zoom:6,zoomControl:true});
+map.zoomControl.setPosition('bottomright');
+
+const tiles={};
+BASEMAPS.forEach(b=>{tiles[b.id]=L.tileLayer(b.url,{attribution:b.attr,maxZoom:19});});
+let curBM='carto-dark';
+tiles[curBM].addTo(map);
+
+// Groups
+const gWW=L.layerGroup().addTo(map);
+const gU=L.layerGroup().addTo(map);
+const gL=L.layerGroup().addTo(map);
+const vis={waterways:true,users:true,labels:true};
+const flt={'เกษตรกรรม':true,'อุปโภคบริโภค':true,'อุตสาหกรรม':true,'พลังงาน':true};
+const mkrs=[];
+
+// Draw waterways
+WW.forEach(w=>{
+  const main=w.type==='แม่น้ำสายหลัก';
+  const gl=L.polyline(w.pts,{color:main?'#00c8e8':'#0088aa',weight:main?12:8,opacity:.08,lineCap:'round'});
+  const pl=L.polyline(w.pts,{color:main?'#00c8e8':'#0088aa',weight:main?4:2.5,opacity:main?.9:.75,lineCap:'round',lineJoin:'round'});
+  const popup=`<div class="p-title">🌊 ${w.name}</div><div class="p-row"><span class="p-key">ประเภท</span><span class="p-val">${w.type}</span></div><div class="p-row"><span class="p-key">ความยาว</span><span class="p-val">${w.len}</span></div>`;
+  gl.bindPopup(popup,{maxWidth:240});
+  pl.bindPopup(popup,{maxWidth:240});
+  gl.on('click',()=>showWW(w)); pl.on('click',()=>showWW(w));
+  pl.on('mouseover',function(){this.setStyle({opacity:1,weight:main?6:4});});
+  pl.on('mouseout',function(){this.setStyle({opacity:main?.9:.75,weight:main?4:2.5});});
+  gl.addTo(gWW); pl.addTo(gWW);
+  // label
+  const mid=w.pts[Math.floor(w.pts.length/2)];
+  const lbl=L.marker(mid,{icon:L.divIcon({
+    html:`<div style="background:rgba(8,14,26,.82);border:1px solid rgba(0,200,232,.35);color:#00c8e8;font-family:'Sarabun',sans-serif;font-size:9px;font-weight:700;padding:2px 6px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,200,232,.15)">${w.name}</div>`,
+    className:'',iconAnchor:[0,0]
+  })});
+  lbl.addTo(gL);
+});
+
+// Draw users
+function mkIcon(u,hi=false){
+  const c=TC[u.type],ic=TI[u.type],sz=hi?36:28;
+  return L.divIcon({html:`<div style="width:${sz}px;height:${sz}px;background:${c};border-radius:50%;border:${hi?'3px':'2px'} solid rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;font-size:${sz*.42}px;box-shadow:0 0 ${hi?14:7}px ${c}80,0 2px 6px rgba(0,0,0,.5);cursor:pointer">${ic}</div>`,
+    className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+}
+
+USERS.forEach(u=>{
+  const m=L.marker([u.lat,u.lng],{icon:mkIcon(u)});
+  const c=TC[u.type],ic=TI[u.type];
+  m.bindPopup(`<span class="p-badge" style="background:${c}22;color:${c};border:1px solid ${c}44">${ic} ${u.type}</span><div class="p-title">${u.name}</div><div class="p-row"><span class="p-key">แม่น้ำ</span><span class="p-val">${u.river}</span></div><div class="p-row"><span class="p-key">ปริมาณใช้น้ำ</span><span class="p-val">${u.usage}</span></div><div class="p-row"><span class="p-key">พิกัด</span><span class="p-val">${u.lat.toFixed(4)}, ${u.lng.toFixed(4)}</span></div>`,{maxWidth:270});
+  m.on('click',()=>showUser(u));
+  m.addTo(gU);
+  mkrs.push({m,u});
+});
+
+// Info panel
+function showWW(w){
+  const p=document.getElementById('info-panel');
+  p.className='info lit';
+  p.innerHTML=`<span class="i-badge" style="background:rgba(0,200,232,.12);color:#00c8e8;border:1px solid rgba(0,200,232,.3)">🌊 ${w.type}</span><div class="i-name">${w.name}</div><div class="i-row"><span class="i-key">ความยาว</span><span class="i-val">${w.len}</span></div>`;
+}
+function showUser(u){
+  const c=TC[u.type],ic=TI[u.type];
+  const p=document.getElementById('info-panel');
+  p.className='info lit';
+  p.innerHTML=`<span class="i-badge" style="background:${c}18;color:${c};border:1px solid ${c}40">${ic} ${u.type}</span><div class="i-name">${u.name}</div><div class="i-row"><span class="i-key">แม่น้ำ</span><span class="i-val">${u.river}</span></div><div class="i-row"><span class="i-key">ปริมาณใช้น้ำ</span><span class="i-val">${u.usage}</span></div><div class="i-row"><span class="i-key">พิกัด</span><span class="i-val">${u.lat.toFixed(4)}, ${u.lng.toFixed(4)}</span></div>`;
+}
+
+// Basemap UI
+const grid=document.getElementById('bm-grid');
+BASEMAPS.forEach(b=>{
+  const c=document.createElement('div');
+  c.className='bm-card'+(b.id===curBM?' active':'');
+  c.id='bmc-'+b.id;
+  c.innerHTML=`<div class="bm-thumb" style="background:${b.bg}">${b.e}</div><div class="bm-lbl">${b.name}</div>`;
+  c.onclick=()=>switchBM(b.id);
+  grid.appendChild(c);
+});
+
+function switchBM(id){
+  map.removeLayer(tiles[curBM]);
+  curBM=id;
+  tiles[id].addTo(map);
+  tiles[id].bringToBack();
+  document.querySelectorAll('.bm-card').forEach(c=>c.classList.remove('active'));
+  document.getElementById('bmc-'+id).classList.add('active');
+  document.getElementById('bm-name').textContent=BASEMAPS.find(b=>b.id===id).name;
+}
+
+// Layer toggle
+function toggleLayer(lyr){
+  vis[lyr]=!vis[lyr];
+  const sw=document.getElementById('sw-'+lyr);
+  const item=document.getElementById('lyr-'+lyr);
+  sw.classList.toggle('on',vis[lyr]);
+  item.classList.toggle('on',vis[lyr]);
+  if(lyr==='waterways'){vis[lyr]?map.addLayer(gWW):map.removeLayer(gWW);}
+  if(lyr==='users'){vis[lyr]?map.addLayer(gU):map.removeLayer(gU);}
+  if(lyr==='labels'){vis[lyr]?map.addLayer(gL):map.removeLayer(gL);}
+}
+
+// Filter
+function filterType(t){
+  flt[t]=!flt[t];
+  document.getElementById('sw-fl-'+t).classList.toggle('on',flt[t]);
+  document.getElementById('fl-'+t).classList.toggle('on',flt[t]);
+  applyFilter();
+}
+function applyFilter(){
+  gU.clearLayers();
+  mkrs.forEach(({m,u})=>{if(flt[u.type]&&vis.users)m.addTo(gU);});
+}
+
+// Search
+function doSearch(q){
+  const t=q.trim().toLowerCase();
+  gU.clearLayers();
+  let first=null;
+  mkrs.forEach(({m,u})=>{
+    if(!flt[u.type])return;
+    const match=!t||u.name.toLowerCase().includes(t)||u.river.toLowerCase().includes(t);
+    if(match){
+      const hi=!!t&&(u.name.toLowerCase().includes(t)||u.river.toLowerCase().includes(t));
+      m.setIcon(mkIcon(u,hi));
+      m.addTo(gU);
+      if(hi&&!first){first={m,u};}
+    }
+  });
+  if(first){
+    setTimeout(()=>{map.setView([first.u.lat,first.u.lng],10,{animate:true});first.m.openPopup();showUser(first.u);},80);
+  }
+}
+function clearSearch(){document.getElementById('srch').value='';doSearch('');}
+
+// Coords
+map.on('mousemove',e=>{
+  document.getElementById('lat-d').textContent=e.latlng.lat.toFixed(4);
+  document.getElementById('lng-d').textContent=e.latlng.lng.toFixed(4);
+});
+map.on('zoomend',()=>{document.getElementById('zm').textContent=map.getZoom();});
+
+// Clock
+function tick(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');
+}
+tick(); setInterval(tick,1000);
+
+// Fit Thailand
+map.fitBounds([[5.5,97.5],[20.5,105.7]],{padding:[10,10]});
+</script>
+</body>
+</html>
